@@ -362,11 +362,13 @@ export async function start(app) {
     const mySize = () => [app.st().home, ...(app.st().cities ?? [])].reduce((a, h) => a + homeSize(h)[3], 0); // points of the home and cities
     const rows = new Map();
     const rowOf = (persona, nick) => rows.get(persona) ?? rows.set(persona, { nick, persona, t: 0, planets: [], home: null, cities: [] }).get(persona);
-    for (const [seed, c] of Object.entries(galaxy.colonies ?? {})) {
+    // only worlds that still exist count: a collapse destroys homes, cities and colonies, though their records stay in the galaxy
+    const alive = (seed) => !ageOf(seed)?.dead, colonies = Object.entries(galaxy.colonies ?? {}).filter(([seed]) => alive(seed));
+    for (const [seed, c] of colonies) {
       const r = rowOf(c.persona, c.nick), t = seconds(colScore(seed, c));
       r.t += t; r.planets.push({ seed, name: makeWorld(seed).name, t, rec: c });
     }
-    for (const h of Object.values(galaxy.homes ?? {})) { const r = rowOf(h.persona, h.nick); if (h.city) r.cities.push(h); else { r.home = h; r.nick = h.nick; } }
+    for (const h of Object.values(galaxy.homes ?? {}).filter((x) => alive(x.seed))) { const r = rowOf(h.persona, h.nick); if (h.city) r.cities.push(h); else { r.home = h; r.nick = h.nick; } }
     // the whole home as declared (`size`; older homes: what they list)
     const sizeOf = (h) => h?.size ?? (h ? homeSize(h) : [0, 0, 0, 0]), score = (r) => { r.size = [r.home, ...r.cities].map(sizeOf).reduce((a, s) => a.map((n, i) => n + s[i])); r.pts = r.size[3]; r.lv = levelFor(r.pts); }; // the home and the cities add up
     rows.forEach(score);
@@ -393,7 +395,7 @@ export async function start(app) {
     const mine = all.findIndex((r) => r.persona === me);
     if (mine >= 20) vetRow(all[mine]);
     document.getElementById('lbBody').innerHTML = all.length
-      ? `<p><small>${all.length} explorers · ${Object.keys(galaxy.colonies ?? {}).length} colonies · ranked by civilization level (people, buildings, creatures, as each home declares them), then colonies and time. Open a name to see their planets. On their worlds, homes show at most 64 buildings and 64 creatures.</small></p>
+      ? `<p><small>${all.length} explorers · ${colonies.length} colonies · ranked by civilization level (people, buildings, creatures, as each home declares them), then colonies and time. Worlds that collapsed do not count. Open a name to see their planets. On their worlds, homes show at most 64 buildings and 64 creatures.</small></p>
         <ol>${all.slice(0, 20).map((r, i) => row(r, i + 1)).join('')}</ol>
         ${mine >= 20 ? `<p>…</p><ol>${row(all[mine], mine + 1)}</ol>` : ''}
         ${me && mine < 0 ? '<p><small>You are not ranked yet: settle a home 🏠 or stay on a planet for a few minutes.</small></p>' : ''}`
