@@ -37,4 +37,8 @@ try {
   const extra = await open(); assert.equal(extra.res.statusCode, 429); extra.r.destroy();
   streams.forEach((s) => s.r.destroy());
   console.log('web server ok');
-} finally { srv.kill(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); } // retries: Windows keeps the database locked until the server is gone
+} finally {
+  if (srv.exitCode === null && srv.signalCode === null) { srv.kill(); await new Promise((ok) => srv.once('exit', ok)); }
+  // Windows can keep the folder locked a little longer: a leftover in the temp folder is not a failed test
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { console.warn(`temp folder not removed: ${e.message}`); }
+}
