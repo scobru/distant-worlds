@@ -296,7 +296,7 @@ console.log('atlas ok', ENTRIES.length, 'entries, mission', JSON.stringify(m));
   assert.ok(sp.bred && sp.name && sp.legs && sp.id === young);
   assert.deepEqual({ ...again, id: sp.id }, sp, 'the same parents, the same young');
   assert.equal(speciesOf(`${young}+${c}`), null, 'a bred parent goes in parentheses');
-  assert.equal(parentsOf(`${b}+${a}`), a < b ? null : [b, a], 'only the sorted spelling');
+  assert.deepEqual(parentsOf(`${b}+${a}`), a < b ? null : [b, a], 'only the sorted spelling');
   assert.deepEqual(parentsOf(bredId(young, c)), [young, c].sort());
   for (const bad of ['', 'x', 'v1-1_1_1', '(v1-1_1_1#0)', `${a}+`, `(${a}+${b}`, `${a}+${b}+${c}`]) assert.equal(generation(bad), -1, bad);
   console.log('breeding ok');
@@ -691,4 +691,17 @@ console.log('atlas ok', ENTRIES.length, 'entries, mission', JSON.stringify(m));
   assert.deepEqual([n, sown, city.animals.length, city.garden.length, st.home.animals.length, st.bag.creature.length], [3, 1, 3, 1, 0, 0], 'the bag is unloaded in the city');
   withHome(st, city, () => assert.ok(build(st, 'longhouse', 0.5), 'its creatures pay for a stable'));
   assert.ok(defence(city) >= 1, 'and add to its defence (one per 3)');
+}
+{
+  const { setHome, foundCity, loseCities, loseHome, lostWorlds } = await import('./atlas.js');
+  const st = emptyState(), dead = (s) => s !== 'alive';
+  st.bag.plant = 500; st.bag.ore = 500;
+  setHome(st, 'H'); foundCity(st, 'C'); foundCity(st, 'alive');
+  assert.deepEqual(loseCities(st, dead).map((c) => c.seed), ['C']);
+  loseHome(st);
+  assert.deepEqual(st.cities.map((c) => c.seed), ['alive']);
+  const published = [{ seed: 'C', city: true, built: [1] }, { seed: 'P', city: true, built: [1], size: [7, 0, 0, 0] }, { seed: 'alive', built: [] }];
+  assert.deepEqual(lostWorlds(st, published, ['C', 'P', 'K', 'alive'], dead).map((l) => [l.seed, l.kind, l.built]),
+    [['C', 'city', 0], ['H', 'home', 0], ['P', 'city', 7], ['K', 'colony', 0]], 'each lost world once, living ones left out');
+  console.log('lost worlds ok');
 }

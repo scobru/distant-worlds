@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Lost worlds: the Atlas lists the player's collapsed homes, cities and colonies (`lostWorlds` in `atlas.js`, from `st.ruins`, `fn.myHomes` and `fn.myColonies`), and `mourn` (`index.html`) announces collapsed colonies once (`st.mourned`). `loseCities` now remembers lost cities in `st.ruins`; `ageOf` gives `died`. `toast(lines, true)` keeps lines on top for 12 s, used for collapses, which the discoveries made on landing used to push out. Client only, so no contract or `web/db.js` change; shared by Freenet and web.
+
 - Move takes a custom count: a number field per target in `moveHtml` (`index.html`) picks how many creatures (the newest), plant species or people; `moveTo` is unchanged.
 
 - Move between homes: `moveTo`/`homesOf` (`atlas.js`) move creatures, a garden's species or people (into the target's starved slots) from the home or city in the Build dialog (🚚 Move, `moveHtml` in `index.html`) to another of your homes. Local save; creatures are published as before, so no contract or `web/db.js` change; shared by Freenet and web.

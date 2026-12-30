@@ -70,12 +70,13 @@ export function lifeOf(sx, sy, i, now = Date.now()) {
   const u = (now - EPOCH + off) / span, gen = Math.max(0, Math.floor(u));
   return { seed: `${VERSION}-${sx}_${sy}_${i}${gen ? '.' + gen : ''}`, gen, age: (u - gen) * 100, collapse: EPOCH - off + (gen + 1) * span };
 }
-/** Life of the world `seed`: null off the map; `dead` (with the star's current world) once it collapsed. */
+/** Life of the world `seed`: null off the map; `dead` (with the star's current world and when it `died`) once it collapsed. */
 export function ageOf(seed, now = Date.now()) {
   const m = STAR.exec(seed);
   if (!m) return null;
   const cur = lifeOf(+m[1], +m[2], +m[3], now), gen = +(m[4] ?? 0);
-  return gen === cur.gen ? cur : { ...cur, dead: gen < cur.gen, unborn: gen > cur.gen, next: cur.seed };
+  const [span] = lifespan(+m[1], +m[2], +m[3]);
+  return gen === cur.gen ? cur : { ...cur, dead: gen < cur.gen, died: cur.collapse - (cur.gen - gen) * span, unborn: gen > cur.gen, next: cur.seed };
 }
 /** 0 while a world is young, rising to 1 as it nears collapse (from age 70). */
 export const instability = (age) => Math.max(0, Math.min(1, (age - 70) / 30));
