@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `web/server.test.mjs` runs on Windows (it started the server from a file URL's `pathname`), so `npm test` and the Freenet scripts no longer stop there.
+
 - `npm run freenet:publish` / `npm run freenet:update` (`tools/freenet.mjs`): test, build and publish `dist/` on Freenet with `fdev website`. They never rebuild the contracts and warn when a contract's source is newer than its wasm. Tooling only; the web version keeps its Docker deploy.
 
 - Lost worlds: the Atlas lists the player's collapsed homes, cities and colonies (`lostWorlds` in `atlas.js`, from `st.ruins`, `fn.myHomes` and `fn.myColonies`), and `mourn` (`index.html`) announces collapsed colonies once (`st.mourned`). `loseCities` now remembers lost cities in `st.ruins`; `ageOf` gives `died`. `toast(lines, true)` keeps lines on top for 12 s, used for collapses, which the discoveries made on landing used to push out. Client only, so no contract or `web/db.js` change; shared by Freenet and web.

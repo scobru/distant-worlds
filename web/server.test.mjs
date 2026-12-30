@@ -5,10 +5,11 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dw-')), dist = path.join(dir, 'dist'), port = 20000 + Math.floor(Math.random() * 20000);
 fs.mkdirSync(dist); fs.writeFileSync(path.join(dist, 'index.html'), '<!doctype html><title>x</title>');
-const srv = spawn('node', [new URL('./server.js', import.meta.url).pathname], { env: { ...process.env, PORT: String(port), DB: path.join(dir, 'db.sqlite'), DIST: dist, NODE_NO_WARNINGS: '1' }, stdio: ['ignore', 'pipe', 'inherit'] });
+const srv = spawn('node', [fileURLToPath(new URL('./server.js', import.meta.url))], { env: { ...process.env, PORT: String(port), DB: path.join(dir, 'db.sqlite'), DIST: dist, NODE_NO_WARNINGS: '1' }, stdio: ['ignore', 'pipe', 'inherit'] });
 try {
   await new Promise((ok, no) => { srv.stdout.once('data', ok); srv.once('exit', no); setTimeout(() => no(new Error('server did not start')), 5000); });
   const url = (p) => `http://127.0.0.1:${port}${p}`;
@@ -36,4 +37,4 @@ try {
   const extra = await open(); assert.equal(extra.res.statusCode, 429); extra.r.destroy();
   streams.forEach((s) => s.r.destroy());
   console.log('web server ok');
-} finally { srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); }
+} finally { srv.kill(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); } // retries: Windows keeps the database locked until the server is gone
