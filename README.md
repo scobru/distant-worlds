@@ -103,9 +103,13 @@ npm install && npm test && npm run build          # -> dist/
 freenet local --ws-api-port 7510 --config-dir .devnode/config --data-dir .devnode/data --log-dir .devnode/log
 npm run dev   # open http://localhost:5173/?node=127.0.0.1:7510  (add &rate=150000 to colonize in seconds)
 
-fdev website init distant-worlds                  # once: creates the signing key. Back it up!
-fdev website publish dist --key distant-worlds    # later: fdev website update dist --key distant-worlds
+npm run freenet:publish   # the first time: creates the signing key if missing (back it up!), then publishes
+npm run freenet:update    # afterwards: sends the new version to the same address
 ```
+
+Both scripts (`tools/freenet.mjs`, also on Windows) install the dependencies, run the tests (Node 22.13+), build `dist/` and hand it to `fdev website`, stopping at the first failure. They need a running node, on port 7509 unless `WS_API_PORT` says otherwise. The key is called `distant-worlds`; for another one: `npm run freenet:update -- <key name>`. The site's address comes from the key, so `freenet:update` refuses to run without it. The web version has no such scripts: it is deployed with Docker (below).
+
+They publish the committed `freenet/*.wasm` and never rebuild them: the galaxy's address is a hash of `galaxy.wasm`, so a rebuilt one (even by another Rust version) starts an **empty galaxy**. If a contract's source is newer than its committed wasm, they warn and go on.
 
 Admin: open the app with `?admin`; the Atlas then shows a button to sign and send the blocklist (stars and personas; personas are also removed from the chat).
 
