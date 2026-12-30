@@ -494,11 +494,23 @@ export function withMain(st, f) {
   const city = st.home; st.home = mainHome;
   try { return f(); } finally { st.home = city; }
 }
-/** A city whose world collapsed is lost with its buildings; returns the lost ones. */
+/** A city whose world collapsed is lost with its buildings (its ruins are remembered, as the home's); returns the lost ones. */
 export function loseCities(st, dead) {
   const lost = (st.cities ?? []).filter((c) => dead(c.seed));
-  if (lost.length) st.cities = st.cities.filter((c) => !lost.includes(c));
+  if (lost.length) {
+    st.cities = st.cities.filter((c) => !lost.includes(c));
+    st.ruins = [...(st.ruins ?? []), ...lost.map((c) => ({ seed: c.seed, built: c.built, city: true }))].slice(-20);
+  }
   return lost;
+}
+/** Our worlds that collapsed, one entry each: { seed, kind: 'home' | 'city' | 'colony', built }. What this browser
+ *  remembers (st.ruins) first, then our `published` homes and cities, then the `colonies` (seeds). */
+export function lostWorlds(st, published, colonies, dead) {
+  const out = new Map(), add = (seed, kind, built) => { if (dead(seed) && !out.has(seed)) out.set(seed, { seed, kind, built }); };
+  for (const r of st.ruins ?? []) add(r.seed, r.city ? 'city' : 'home', r.built.length);
+  for (const h of published) add(h.seed, h.city ? 'city' : 'home', h.size?.[0] ?? h.built.length);
+  for (const s of colonies) add(s, 'colony', 0);
+  return [...out.values()];
 }
 
 export const setHome = (st, seed, now = 0) => (st.home = { seed, built: [], animals: [], prod: now, since: now });

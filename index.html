@@ -129,6 +129,11 @@
 <dialog id="buildDlg"><div class="row"><h2 id="buildTitle">Home</h2><button id="buildClose">Close</button></div><div id="buildBody"></div></dialog>
 <!-- What changed, in players' words, newest first: every update adds an entry here (see AGENTS.md). -->
 <dialog id="updates"><div class="row"><h2>📰 Updates</h2><button id="updatesClose">Close</button></div>
+  <h3>2026-12-30 · Lost worlds</h3>
+  <ul><li>When a world of yours collapses, the 📖 Atlas now remembers it: the new Lost worlds section names each home, city and colony you lost, when it collapsed and which world took its place.</li>
+    <li>If colonies of yours collapsed while you were away, a message names them when you come back. Messages about a lost world are no longer pushed away by what you discover on landing.</li>
+    <li>Your colonies now lists only the planets that still exist.</li>
+    <li>The ruins of your lost cities stay on the world born after them, as those of your home already did.</li></ul>
   <h3>2026-10-24 · Move between your worlds</h3>
   <ul><li>In the 🏗 Build dialog of your home or a city, the new 🚚 Move section takes as many of your creatures, plant species or people as you choose to another home of yours.</li>
     <li>People only go where there are empty homes for them.</li></ul>
@@ -239,7 +244,8 @@
   <h3>⏳ Living worlds</h3>
   <p>Worlds age (shown as <i>age N/100</i>) and collapse, then their star gives birth to a new one. After age 70 a world is unstable:
     tremors, a red sky, meteors, but richer ore. Gravity grows too (up to ×2): you walk slower, reach less, and building costs more. If it collapses while you are there you escape, leaving half your bag behind.
-    If your home's world is dying, go to a young world and press <b>🚀 Move home here</b> before it is too late.</p>
+    If your home's world is dying, go to a young world and press <b>🚀 Move home here</b> before it is too late.
+    The <b>Atlas</b> lists the homes, cities and colonies you lost this way under <b>Lost worlds</b>.</p>
   <h3>🏚 Heritage</h3>
   <p>A world born from a star where another one collapsed remembers it: the ruins of its buildings stand here and there, one of its species survives,
     and the homes explorers built there (yours too) are left as ruins. The <b>Atlas</b> keeps the chronicle of the star you are on: every world it held, who lived there and what survived.</p>
@@ -266,7 +272,7 @@ import { drawThing, drawCreature, drawRiver, drawIsland, drawVolcano, drawWaterf
 import { describe, boxOf } from './describe.js';
 import { startAudio as startMusic, sfx, muteSfx } from './audio.js';
 import { PAGES } from './diary.js';
-import { homeNeeds, homeAdvice, stat, chestLoot, JUMP, walkBy, settle, jumpStep, startJump, canJump, shouldLeap, FUEL, addFuel, jumpCost, PICKUP, collect, picked, hasPage, BATTLE, startBattle, battleRound, winBattle, battleLevel, battleParty, creatureLevel, elementOf, foeStats, canCapture, ELEMENTS, cultureElement, boostOn, ENTRIES, COMBOS, ACHIEVEMENTS, emptyState, visit, findRelic, findSpecies, findPlant, mission, matches, checkMission, isoDay, dailySeed, BUILDINGS, civTitle, civLevel, population, BASE_FOOD, EAT, REGROW, setHome, arriveHome, canBuild, build, produce, jumpDiscount, withAchievements, moveCost, moveHome, loseHome, evacuate, trade, costOf, sow, pirates, defence, pirateThreat, withHome, withMain, foundCity, cityOf, cityCost, CITY, SETTLERS, settlersCost, sendSettlers, homesOf, moveTo, loseCities, repair, repairCost, upgrade, upgradeCost, MAX_LV, BREED, breedAt, breedsLeft, CROSS, crossAt, crossesLeft, FUSE, fuse, partsOf, buildingName, fleetSize, voyage, sendShip, fleetBack, expedition, checkExpedition, EXPEDITION, learn } from './atlas.js';
+import { homeNeeds, homeAdvice, stat, chestLoot, JUMP, walkBy, settle, jumpStep, startJump, canJump, shouldLeap, FUEL, addFuel, jumpCost, PICKUP, collect, picked, hasPage, BATTLE, startBattle, battleRound, winBattle, battleLevel, battleParty, creatureLevel, elementOf, foeStats, canCapture, ELEMENTS, cultureElement, boostOn, ENTRIES, COMBOS, ACHIEVEMENTS, emptyState, visit, findRelic, findSpecies, findPlant, mission, matches, checkMission, isoDay, dailySeed, BUILDINGS, civTitle, civLevel, population, BASE_FOOD, EAT, REGROW, setHome, arriveHome, canBuild, build, produce, jumpDiscount, withAchievements, moveCost, moveHome, loseHome, evacuate, trade, costOf, sow, pirates, defence, pirateThreat, withHome, withMain, foundCity, cityOf, cityCost, CITY, SETTLERS, settlersCost, sendSettlers, homesOf, moveTo, loseCities, lostWorlds, repair, repairCost, upgrade, upgradeCost, MAX_LV, BREED, breedAt, breedsLeft, CROSS, crossAt, crossesLeft, FUSE, fuse, partsOf, buildingName, fleetSize, voyage, sendShip, fleetBack, expedition, checkExpedition, EXPEDITION, learn } from './atlas.js';
 
 // Progress lives only in this browser; the page still works if storage is blocked.
 const KEY = 'distant-worlds-v1';
@@ -305,19 +311,23 @@ const days = () => { const d = new Date(); const y = new Date(d); y.setDate(d.ge
 function fx(el, ...cls) { el.classList.remove('shake', 'hurt'); void el.offsetWidth; el.classList.add(...cls); el.onanimationend = () => el.classList.remove(...cls); }
 /** A raid on your home was fought (pirates or a siege): the screen shakes red if it was lost. */
 const raided = (lost) => { if (lost) fx(cv, 'shake', 'hurt'); sfx(lost ? 'hit' : 'win'); };
-let toastTimer, shown = [];
-function toast(lines) {
+let toastTimer, shown = [], kept = [], keptUntil = 0;
+/** `keep`: these lines stay on top for 12 s, so what you find on landing does not push them out (a lost world). */
+function toast(lines, keep = false) {
   if (!lines.length) return;
   const el = document.getElementById('toast');
   // messages close together pile up (at most 5); a newer version of a message (same start, e.g. progress) replaces it
   const stem = (l) => l.replace(/\d.*$/, ''), same = (x) => lines.some((l) => /\d/.test(l) && stem(l) === stem(x));
-  shown = [...(+el.style.opacity ? shown.filter((x) => !same(x)) : []), ...lines].slice(-5);
+  const now = Date.now();
+  if (keep) { kept = [...(now < keptUntil ? kept : []), ...lines].slice(-4); keptUntil = now + 12000; } else if (now >= keptUntil) kept = [];
+  const pile = [...(+el.style.opacity ? shown.filter((x) => !same(x)) : []), ...lines].filter((l) => !kept.includes(l));
+  shown = [...kept, ...pile.slice(-(5 - kept.length))];
   el.innerHTML = shown.join('<br>'); el.style.opacity = 1;
   // longer messages stay longer (4 to 12 s); every message also goes into the 📜 Log
   const chars = shown.join('').replace(/<[^>]*>/g, '').length;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => (el.style.opacity = 0), Math.min(12000, 4000 + chars * 45));
-  const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  logged = [...lines.filter(Boolean).map((l) => [now, l]), ...logged].slice(0, 100);
+  const at = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  logged = [...lines.filter(Boolean).map((l) => [at, l]), ...logged].slice(0, 100);
 }
 let logged = []; // newest first, this session only
 document.getElementById('logBtn').onclick = () => {
@@ -979,11 +989,11 @@ walkBtn.onclick = () => { if (walking || (st.fuel ?? FUEL.max) > 0) { setWalking
 const moveBtn = document.getElementById('moveBtn');
 function checkHome() {
   const gone = loseCities(st, (s) => ageOf(s)?.dead);
-  if (gone.length) { save(); toast(gone.map((c) => `💥 Your city on ${makeWorld(c.seed).name} collapsed with its world: its ${c.built.length} buildings are lost.`)); fn?.homeChanged(); }
+  if (gone.length) { save(); toast(gone.map((c) => `💥 Your city on ${makeWorld(c.seed).name} collapsed with its world: its ${c.built.length} buildings are lost.`), true); fn?.homeChanged(); }
   const h = st.home && ageOf(st.home.seed);
   if (h?.dead) {
     const lost = loseHome(st); save();
-    toast([`💥 Your home ${makeWorld(lost.seed).name} collapsed with its world: its ${lost.built.length} buildings are lost. Your ${lost.animals.length} creatures escaped with you.`, 'Settle a new home with 🏠.']);
+    toast([`💥 Your home ${makeWorld(lost.seed).name} collapsed with its world: its ${lost.built.length} buildings are lost. Your ${lost.animals.length} creatures escaped with you.`, 'Settle a new home with 🏠.'], true);
   } else if (h && h.age >= 80 && st.home.seed === world.seed) {
     const W = world;
     setTimeout(() => world === W && toast([`⚠ Your home world collapses in ${left(h.collapse - Date.now())}. Go to a young world and use 🚀 Move home here.`]), 7000);
@@ -991,6 +1001,15 @@ function checkHome() {
   const c = st.home && moveCost(st);
   moveBtn.hidden = !(h && !h.dead && h.age >= 80 && st.home.seed !== world.seed && life && life.age < 50);
   if (c) moveBtn.textContent = `🚀 Move home here (🌿${c.plant} ⛏${c.ore})`;
+}
+const lostOnes = () => lostWorlds(st, fn?.myHomes?.() ?? [], (fn?.myColonies?.() ?? []).map(([s]) => s), (s) => ageOf(s)?.dead);
+// Colonies whose world collapsed since the last visit, told once (st.mourned); homes and cities are told by checkHome.
+function mourn() {
+  const gone = lostOnes().filter((l) => l.kind === 'colony').map((l) => l.seed), fresh = gone.filter((s) => !st.mourned?.includes(s));
+  if (!fresh.length) return;
+  st.mourned = gone; save();
+  const names = fresh.slice(0, 5).map((s) => esc(makeWorld(s).name)).join(', ') + (fresh.length > 5 ? ` and ${fresh.length - 5} more` : '');
+  toast([`💥 Lost with their worlds, your colonies: ${names}. See Lost worlds in the 📖 Atlas.`], true);
 }
 moveBtn.onclick = () => {
   const c = moveCost(st);
@@ -1369,12 +1388,12 @@ function showClaim() {
 }
 if (onFreenet) import('./freenet/ui.js')
   .then((m) => m.start({
-    world: () => world, walking: () => walking, toast, esc, save, sfx, raided, fx: (...cls) => fx(cv, ...cls), pos: () => cam, refresh: () => { showClaim(); updateHome(); }, st: () => st, boost: (seed) => boostOn(st, seed, Date.now()),
+    world: () => world, walking: () => walking, toast, esc, save, sfx, raided, fx: (...cls) => fx(cv, ...cls), pos: () => cam, refresh: () => { showClaim(); updateHome(); mourn(); }, st: () => st, boost: (seed) => boostOn(st, seed, Date.now()),
     setSt: (s) => { st = { ...emptyState(), ...s }; save(); setSfxBtn(); updateHome(); pets = homePets(); garden = homeGarden(); }, // progress kept in the node replaces this browser's
     // the beacon goes where the explorer stands: mid-screen on the structures' layer
     cam: () => cam * world.layers[world.layers.length - 2].parallax + 0.5,
   }))
-  .then((h) => { fn = h; showClaim(); setInterval(showClaim, 1000); })
+  .then((h) => { fn = h; showClaim(); mourn(); setInterval(showClaim, 1000); })
   .catch((e) => console.warn('Freenet features unavailable:', e));
 
 const favBtn = document.getElementById('fav');
@@ -1493,6 +1512,9 @@ document.getElementById('atlasBtn').onclick = () => {
       <b>${esc(sp.name)}</b>${nameTag(sp.id)}${sizeTag(speciesOf(sp.id)?.scale)} <span class="badge ${speciesOf(sp.id)?.rarity ?? sp.rarity}">${speciesOf(sp.id)?.rarity ?? sp.rarity}</span> <small style="display:inline">from <a href="#${encodeURIComponent(sp.world)}">${esc(sp.worldName)}</a></small></li>`).join('')}</ul>`
       : '<p><small>No species yet. Walk through worlds with herds or giants.</small></p>'}
     ${fn ? fn.atlasHtml() : ''}
+    ${((lost) => lost.length ? `<h3>Lost worlds <small>${lost.length}</small></h3>
+    <ul>${lost.map((l) => `<li>💥 <b>${esc(makeWorld(l.seed).name)}</b> <small style="display:inline">your ${l.kind}${l.built ? ` · ${l.built} buildings` : ''} · collapsed ${date(l.died)} · now <a href="#${encodeURIComponent(l.next)}">${esc(makeWorld(l.next).name)}</a></small></li>`).join('')}</ul>` : '')(
+      lostOnes().map((l) => ({ ...ageOf(l.seed), ...l })).sort((a, b) => b.died - a.died))}
     <h3>Herbarium <small>${(st.plants ?? []).length} plants</small></h3>
     ${(st.plants ?? []).length ? `<ul>${st.plants.slice(0, 60).map((pl) => `<li><canvas class="portrait" width="72" height="48" data-plant="${esc(pl.id)}" aria-hidden="true"></canvas>
       <b>${esc(pl.name)}</b>${nameTag(pl.id)}${sizeTag(plantOf(pl.id)?.scale)} <small style="display:inline">${esc(pl.family)} · from <a href="#${encodeURIComponent(pl.world)}">${esc(pl.worldName)}</a></small></li>`).join('')}</ul>`

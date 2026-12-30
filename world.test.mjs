@@ -117,6 +117,8 @@ console.log('ok', a.name, '/', c.name, '—', things, 'things,', relics, 'relics
   assert.ok(after.age < 1 && before.age > 99);
   assert.ok(ageOf(a.seed, a.collapse + 1).dead && ageOf(a.seed, a.collapse + 1).next === after.seed);
   assert.ok(!ageOf(a.seed, t0).dead);
+  const wait = 3 * (after.collapse - a.collapse); // three worlds later
+  assert.ok(Math.abs(ageOf(a.seed, a.collapse + wait).died - a.collapse) < 1000, 'a dead world keeps its date of death');
   assert.equal(ageOf('my-own-world', t0), null, 'custom seeds never age');
   assert.deepEqual(sectorOf('v1-5_7_2.3'), [5, 7]);
   assert.equal(sectorOf('v1-5_7_2.0'), null, 'generation 0 has no suffix');

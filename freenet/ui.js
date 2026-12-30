@@ -3,7 +3,7 @@
 // this file unless a node serves the page.
 import * as net from './net.js';
 import { checkColony, checkHome, checkRaid, checkName, checkMessage, checkHere } from './check.js';
-import { makeWorld, colonists, makeSpecies } from '../world.js';
+import { makeWorld, colonists, makeSpecies, ageOf } from '../world.js';
 import { drawCreature } from '../draw.js';
 import { colonyCost, canColonize, payColony, rushCost, RUSH, partsOf, homeSize, levelFor, titleFor, civTitle, defence, siegeCrew, BUILDINGS, siegeLoot, canSiege, payForSiege, besieged, SIEGE, withHome } from '../atlas.js';
 import { textOk, CHAT_BITS, CHAT_LIVE, HERE_LIVE } from './chat.js';
@@ -543,9 +543,11 @@ export async function start(app) {
     ownsColony: (seed) => !!me && colonyOf(seed)?.persona === me,
     /** Our colonies as [seed, flag x in screens]. */
     myColonies: () => Object.entries(galaxy.colonies ?? {}).filter(([seed, c]) => c.persona === me && colonyOf(seed)).map(([seed, c]) => [seed, c.x / 100]),
+    /** Our home and cities as published: they outlive this browser's memory. */
+    myHomes: () => Object.values(galaxy.homes ?? {}).filter((h) => h.persona === me && sound('home', h)),
     homesOn: (seed) => Object.values(galaxy.homes ?? {}).filter((h) => h.seed === seed && h.persona !== me && h.built.length && sound('home', h)),
     atlasHtml() {
-      const mine = Object.entries(galaxy.colonies ?? {}).filter(([, c]) => c.persona === me);
+      const mine = Object.entries(galaxy.colonies ?? {}).filter(([seed, c]) => c.persona === me && !ageOf(seed)?.dead); // the collapsed ones are under Lost worlds
       const av = (p) => { const u = avatar(p, () => {}); return u ? `<img class="av" src="${u}" alt="">` : `<span class="av" style="background:hsl(${hueOf(p)} 70% 55%)"></span>`; };
       return `<h3>Explorer</h3><p>${me ? `${av(me)}${app.esc(nick)} <small style="display:inline">${net.personaName(me).slice(0, 10)}… · Viso level ${level()} (colonies need ${COLONY_BITS}, chat ${CHAT_BITS})</small> <button id="signOutBtn">Sign out</button> <button id="backupBtn" hidden>Back up key</button>` : 'Not signed in: sign in to colonize planets and chat.'}</p>
         ${me ? `<p><canvas id="peoplePortrait" class="portrait" width="72" height="48" aria-hidden="true"></canvas>Your people: <b>${app.esc(makeSpecies(`people:${me}`, 0, false).name)}</b> <small style="display:inline">they settle around every flag you plant</small></p>` : ''}
